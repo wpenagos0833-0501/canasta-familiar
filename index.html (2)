@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Canasta Familiar</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/quagga/0.12.1/quagga.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --verde: #1A7A3E;
+    --verde-claro: #2ECC71;
+    --crema: #F9F6F0;
+    --cafe: #5C3D2E;
+    --gris: #E8E4DC;
+    --texto: #1C1C1C;
+    --rojo: #C0392B;
+    --blanco: #FFFFFF;
+  }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: var(--crema);
+    color: var(--texto);
+    min-height: 100vh;
+  }
+
+  header {
+    background: var(--verde);
+    color: white;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  }
+
+  header .logo {
+    font-size: 28px;
+  }
+
+  header h1 {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+  }
+
+  header p {
+    font-size: 12px;
+    opacity: 0.8;
+  }
+
+  .fecha-badge {
+    margin-left: auto;
+    background: rgba(255,255,255,0.15);
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  main {
+    max-width: 500px;
+    margin: 0 auto;
+    padding: 16px;
+  }
+
+  /* Scanner Section */
+  .scanner-section {
+    background: white;
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 16px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+  }
+
+  .scanner-section h2 {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--cafe);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 14px;
+  }
+
+  #scanner-container {
+    position: relative;
+    width: 100%;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #111;
+    aspect-ratio: 4/3;
+    display: none;
+  }
+
+  #scanner-container video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  #scanner-container canvas {
+    display: none;
+  }
+
+  .scanner-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+
+  .scanner-frame {
+    width: 70%;
+    height: 40%;
+    border: 3px solid var(--verde-claro);
+    border-radius: 8px;
+    box-shadow: 0 0 0 2000px rgba(0,0,0,0.4);
+    position: relative;
+  }
+
+  .scanner-line {
+    position: absolute;
+    left: 0; right: 0;
+    height: 2px;
+    background: var(--verde-claro);
+    top: 50%;
+    box-shadow: 0 0 8px var(--verde-claro);
+    animation: scan 2s linear infinite;
+  }
+
+  @keyframes scan {
+    0% { top: 10%; }
+    100% { top: 90%; }
+  }
+
+  .btn-scan {
+    width: 100%;
+    padding: 14px;
+    background: var(--verde);
+    color: white;
+    border: none;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: background 0.2s;
+  }
+
+  .btn-scan:hover { background: #155f30; }
+  .btn-scan.active { background: var(--rojo); }
+
+  .divider {
+    text-align: center;
+    color: #999;
+    font-size: 12px;
+    margin: 12px 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .divider::before, .divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--gris);
+  }
+
+  .manual-input {
+    display: flex;
+    gap: 8px;
+  }
+
+  .manual-input input {
+    flex: 1;
+    padding: 12px 14px;
+    border: 2px solid var(--gris);
+    border-radius: 10px;
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .manual-input input:focus { border-color: var(--verde); }
+
+  .manual-input button {
+    padding: 12px 16px;
+    background: var(--verde-claro);
+    color: white;
+    border: none;
+    border-radius: 10px;
+    font-size: 20px;
+    cursor: pointer;
+    font-weight: 700;
+    transition: background 0.2s;
+  }
+
+  .manual-input button:hover { background: var(--verde); }
+
+  /* Status message */
+  #status-msg {
+    margin-top: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    display: none;
+  }
+  #status-msg.success { background: #D5F5E3; color: #1A7A3E; }
+  #status-msg.error { background: #FADBD8; color: var(--rojo); }
+  #status-msg.loading { background: #EBF5FB; color: #1A5276; }
+
+  /* Product confirm modal */
+  #product-modal {
+    display: none;
+    background: white;
+    border-radius: 16px;
+    padding: 20px;
+    margin-top: 14px;
+    border: 2px solid var(--verde-claro);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+  }
+
+  #product-modal h3 {
+    font-size: 15px;
+    color: var(--cafe);
+    margin-bottom: 12px;
+  }
+
+  .product-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .product-img {
+    width: 60px;
+    height: 60px;
+    border-radius: 8px;
+    object-fit: contain;
+    background: var(--gris);
+    border: 1px solid #ddd;
+  }
+
+  .product-details .name {
+    font-weight: 700;
+    font-size: 15px;
+    margin-bottom: 4px;
+  }
+
+  .product-details .brand {
+    font-size: 12px;
+    color: #777;
+  }
+
+  .price-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .price-row label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--cafe);
+    white-space: nowrap;
+  }
+
+  .price-row input {
+    flex: 1;
+    padding: 10px 12px;
+    border: 2px solid var(--gris);
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: 700;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .price-row input:focus { border-color: var(--verde); }
+
+  .qty-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .qty-row label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--cafe);
+  }
+
+  .qty-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .qty-btn {
+    width: 32px;
+    height: 32px;
+    border: 2px solid var(--gris);
+    background: white;
+    border-radius: 8px;
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--verde);
+    transition: all 0.15s;
+  }
+
+  .qty-btn:hover { background: var(--verde); color: white; border-color: var(--verde); }
+
+  .qty-val {
+    font-size: 18px;
+    font-weight: 700;
+    min-width: 30px;
+    text-align: center;
+  }
+
+  .modal-btns {
+    display: flex;
+    gap: 8px;
+  }
+
+  .btn-add {
+    flex: 1;
+    padding: 12px;
+    background: var(--verde);
+    color: white;
+    border: none;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .btn-add:hover { background: #155f30; }
+
+  .btn-cancel {
+    padding: 12px 16px;
+    background: var(--gris);
+    color: var(--texto);
+    border: none;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .btn-cancel:hover { background: #ddd; }
+
+  /* Lista de productos */
+  .lista-section {
+    background: white;
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 16px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+  }
+
+  .lista-section h2 {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--cafe);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .count-badge {
+    background: var(--verde);
+    color: white;
+    border-radius: 20px;
+    padding: 2px 10px;
+    font-size: 12px;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 30px 0;
+    color: #aaa;
+  }
+
+  .empty-state .icon { font-size: 40px; margin-bottom: 8px; }
+  .empty-state p { font-size: 14px; }
+
+  .product-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--gris);
+  }
+
+  .product-item:last-child { border-bottom: none; }
+
+  .item-img {
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    object-fit: contain;
+    background: var(--gris);
+    border: 1px solid #eee;
+    flex-shrink: 0;
+  }
+
+  .item-info { flex: 1; min-width: 0; }
+
+  .item-name {
+    font-weight: 700;
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .item-meta {
+    font-size: 12px;
+    color: #888;
+    margin-top: 2px;
+  }
+
+  .item-price {
+    font-weight: 800;
+    font-size: 15px;
+    color: var(--verde);
+    flex-shrink: 0;
+    text-align: right;
+  }
+
+  .item-price small {
+    display: block;
+    font-size: 11px;
+    color: #aaa;
+    font-weight: 400;
+  }
+
+  .btn-delete {
+    background: none;
+    border: none;
+    color: #ccc;
+    font-size: 18px;
+    cursor: pointer;
+    padding: 4px;
+    flex-shrink: 0;
+    transition: color 0.2s;
+  }
+
+  .btn-delete:hover { color: var(--rojo); }
+
+  /* Total */
+  .total-section {
+    background: var(--verde);
+    border-radius: 16px;
+    padding: 20px;
+    color: white;
+    box-shadow: 0 4px 16px rgba(26,122,62,0.3);
+  }
+
+  .total-label {
+    font-size: 13px;
+    opacity: 0.8;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+  }
+
+  .total-amount {
+    font-size: 36px;
+    font-weight: 900;
+    letter-spacing: -1px;
+    margin-bottom: 16px;
+  }
+
+  .total-items {
+    font-size: 13px;
+    opacity: 0.7;
+    margin-bottom: 16px;
+  }
+
+  .btn-clear {
+    width: 100%;
+    padding: 12px;
+    background: rgba(255,255,255,0.15);
+    color: white;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .btn-clear:hover { background: rgba(255,255,255,0.25); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🛒</div>
+  <div>
+    <h1>Canasta Familiar</h1>
+    <p>Control de compras diarias</p>
+  </div>
+  <div class="fecha-badge" id="fecha-badge"></div>
+</header>
+
+<main>
+
+  <!-- Scanner -->
+  <div class="scanner-section">
+    <h2>📷 Escanear producto</h2>
+
+    <div id="scanner-container">
+      <div class="scanner-overlay">
+        <div class="scanner-frame">
+          <div class="scanner-line"></div>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-scan" id="btn-scan" onclick="toggleScanner()">
+      📷 Abrir cámara y escanear
+    </button>
+
+    <div class="divider">o ingresa el código manualmente</div>
+
+    <div class="manual-input">
+      <input type="number" id="codigo-input" placeholder="Ej: 7702036124568" inputmode="numeric" />
+      <button onclick="buscarCodigo()">🔍</button>
+    </div>
+
+    <div id="status-msg"></div>
+
+    <!-- Modal de confirmación -->
+    <div id="product-modal">
+      <h3>✅ Producto encontrado</h3>
+      <div class="product-info">
+        <img class="product-img" id="modal-img" src="" alt="" />
+        <div class="product-details">
+          <div class="name" id="modal-name"></div>
+          <div class="brand" id="modal-brand"></div>
+        </div>
+      </div>
+      <div class="price-row">
+        <label>💲 Precio ($)</label>
+        <input type="number" id="modal-price" placeholder="0" inputmode="decimal" />
+      </div>
+      <div class="qty-row">
+        <label>Cantidad:</label>
+        <div class="qty-controls">
+          <button class="qty-btn" onclick="cambiarQty(-1)">−</button>
+          <span class="qty-val" id="qty-val">1</span>
+          <button class="qty-btn" onclick="cambiarQty(1)">+</button>
+        </div>
+      </div>
+      <div class="modal-btns">
+        <button class="btn-cancel" onclick="cerrarModal()">Cancelar</button>
+        <button class="btn-add" onclick="agregarProducto()">➕ Agregar a la lista</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lista -->
+  <div class="lista-section">
+    <h2>
+      Lista de compras
+      <span class="count-badge" id="count-badge">0</span>
+    </h2>
+    <div id="lista-productos">
+      <div class="empty-state">
+        <div class="icon">🧺</div>
+        <p>Escanea tu primer producto</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Total -->
+  <div class="total-section">
+    <div class="total-label">Total de la compra</div>
+    <div class="total-amount" id="total-amount">$0</div>
+    <div class="total-items" id="total-items">0 productos en tu canasta</div>
+    <button class="btn-clear" onclick="limpiarLista()">🗑️ Nueva compra</button>
+  </div>
+
+</main>
+
+<script>
+  let productos = JSON.parse(localStorage.getItem('canasta') || '[]');
+  let productoActual = null;
+  let qtyActual = 1;
+  let scannerActivo = false;
+
+  // Fecha
+  const hoy = new Date();
+  document.getElementById('fecha-badge').textContent =
+    hoy.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' });
+
+  // ---- SCANNER ----
+  function toggleScanner() {
+    if (!scannerActivo) {
+      iniciarScanner();
+    } else {
+      detenerScanner();
+    }
+  }
+
+  function iniciarScanner() {
+    const container = document.getElementById('scanner-container');
+    container.style.display = 'block';
+    const btn = document.getElementById('btn-scan');
+    btn.textContent = '⏹️ Detener cámara';
+    btn.classList.add('active');
+    scannerActivo = true;
+
+    Quagga.init({
+      inputStream: {
+        name: "Live",
+        type: "LiveStream",
+        target: container,
+        constraints: {
+          facingMode: "environment",
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        }
+      },
+      decoder: {
+        readers: ["ean_reader", "ean_8_reader", "upc_reader", "upc_e_reader", "code_128_reader"]
+      },
+      locate: true
+    }, function(err) {
+      if (err) {
+        mostrarStatus('No se pudo acceder a la cámara. Permite el permiso e intenta de nuevo.', 'error');
+        detenerScanner();
+        return;
+      }
+      Quagga.start();
+    });
+
+    Quagga.onDetected(function(result) {
+      const code = result.codeResult.code;
+      if (code) {
+        detenerScanner();
+        document.getElementById('codigo-input').value = code;
+        buscarCodigo(code);
+      }
+    });
+  }
+
+  function detenerScanner() {
+    try { Quagga.stop(); } catch(e) {}
+    const container = document.getElementById('scanner-container');
+    container.style.display = 'none';
+    const btn = document.getElementById('btn-scan');
+    btn.innerHTML = '📷 Abrir cámara y escanear';
+    btn.classList.remove('active');
+    scannerActivo = false;
+  }
+
+  // ---- BUSCAR PRODUCTO ----
+  async function buscarCodigo(codigoOverride) {
+    const codigo = codigoOverride || document.getElementById('codigo-input').value.trim();
+    if (!codigo) {
+      mostrarStatus('Ingresa un código de barras.', 'error');
+      return;
+    }
+
+    mostrarStatus('🔍 Buscando producto...', 'loading');
+    cerrarModal();
+
+    try {
+      // Intentar Open Food Facts (funciona bien para productos de supermercado)
+      const res = await fetch(`https://world.openfoodfacts.org/api/v3/product/${codigo}.json`);
+      const data = await res.json();
+
+      if (data.status === 'success' && data.product) {
+        const p = data.product;
+        productoActual = {
+          codigo: codigo,
+          nombre: p.product_name_es || p.product_name || p.abbreviated_product_name || 'Producto ' + codigo,
+          marca: p.brands || '',
+          imagen: p.image_small_url || p.image_url || '',
+          precio: 0,
+          cantidad: 1
+        };
+        mostrarModal();
+        mostrarStatus('', '');
+      } else {
+        // Si no está en Open Food Facts, igual permitir agregarlo manualmente
+        productoActual = {
+          codigo: codigo,
+          nombre: 'Producto ' + codigo,
+          marca: 'Marca desconocida',
+          imagen: '',
+          precio: 0,
+          cantidad: 1
+        };
+        mostrarStatus('⚠️ Producto no encontrado en base de datos. Puedes editarlo.', 'error');
+        mostrarModal();
+      }
+    } catch (err) {
+      productoActual = {
+        codigo: codigo,
+        nombre: 'Producto ' + codigo,
+        marca: '',
+        imagen: '',
+        precio: 0,
+        cantidad: 1
+      };
+      mostrarStatus('⚠️ Sin conexión. Ingresa el precio manualmente.', 'error');
+      mostrarModal();
+    }
+  }
+
+  function mostrarModal() {
+    if (!productoActual) return;
+    document.getElementById('modal-name').textContent = productoActual.nombre;
+    document.getElementById('modal-brand').textContent = productoActual.marca;
+    const img = document.getElementById('modal-img');
+    img.src = productoActual.imagen || '';
+    img.style.display = productoActual.imagen ? 'block' : 'none';
+    document.getElementById('modal-price').value = '';
+    qtyActual = 1;
+    document.getElementById('qty-val').textContent = 1;
+    document.getElementById('product-modal').style.display = 'block';
+    document.getElementById('modal-price').focus();
+  }
+
+  function cerrarModal() {
+    document.getElementById('product-modal').style.display = 'none';
+    productoActual = null;
+  }
+
+  function cambiarQty(delta) {
+    qtyActual = Math.max(1, qtyActual + delta);
+    document.getElementById('qty-val').textContent = qtyActual;
+  }
+
+  function agregarProducto() {
+    if (!productoActual) return;
+    const precio = parseFloat(document.getElementById('modal-price').value) || 0;
+    productoActual.precio = precio;
+    productoActual.cantidad = qtyActual;
+    productoActual.id = Date.now();
+    productos.push({ ...productoActual });
+    guardar();
+    renderLista();
+    cerrarModal();
+    mostrarStatus(`✅ "${productoActual ? productoActual.nombre : 'Producto'}" agregado.`, 'success');
+    document.getElementById('codigo-input').value = '';
+    setTimeout(() => mostrarStatus('', ''), 2500);
+  }
+
+  function eliminarProducto(id) {
+    productos = productos.filter(p => p.id !== id);
+    guardar();
+    renderLista();
+  }
+
+  function limpiarLista() {
+    if (productos.length === 0) return;
+    if (confirm('¿Iniciar una nueva compra? Esto borrará la lista actual.')) {
+      productos = [];
+      guardar();
+      renderLista();
+    }
+  }
+
+  function guardar() {
+    localStorage.setItem('canasta', JSON.stringify(productos));
+  }
+
+  function renderLista() {
+    const cont = document.getElementById('lista-productos');
+    const total = productos.reduce((s, p) => s + (p.precio * p.cantidad), 0);
+    const totalItems = productos.reduce((s, p) => s + p.cantidad, 0);
+
+    document.getElementById('count-badge').textContent = productos.length;
+    document.getElementById('total-amount').textContent = '$' + total.toLocaleString('es-CO');
+    document.getElementById('total-items').textContent = totalItems + ' producto' + (totalItems !== 1 ? 's' : '') + ' en tu canasta';
+
+    if (productos.length === 0) {
+      cont.innerHTML = `<div class="empty-state"><div class="icon">🧺</div><p>Escanea tu primer producto</p></div>`;
+      return;
+    }
+
+    cont.innerHTML = productos.map(p => `
+      <div class="product-item">
+        ${p.imagen ? `<img class="item-img" src="${p.imagen}" alt="" onerror="this.style.display='none'" />` : `<div class="item-img" style="display:flex;align-items:center;justify-content:center;font-size:22px;">🛍️</div>`}
+        <div class="item-info">
+          <div class="item-name">${p.nombre}</div>
+          <div class="item-meta">${p.marca ? p.marca + ' · ' : ''}Cód: ${p.codigo}</div>
+        </div>
+        <div class="item-price">
+          $${(p.precio * p.cantidad).toLocaleString('es-CO')}
+          <small>${p.cantidad > 1 ? p.cantidad + ' × $' + p.precio.toLocaleString('es-CO') : 'unidad'}</small>
+        </div>
+        <button class="btn-delete" onclick="eliminarProducto(${p.id})">✕</button>
+      </div>
+    `).join('');
+  }
+
+  function mostrarStatus(msg, tipo) {
+    const el = document.getElementById('status-msg');
+    if (!msg) { el.style.display = 'none'; return; }
+    el.textContent = msg;
+    el.className = tipo;
+    el.style.display = 'block';
+  }
+
+  // Enter en input manual
+  document.getElementById('codigo-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') buscarCodigo();
+  });
+
+  // Init
+  renderLista();
+</script>
+</body>
+</html>
